@@ -146,55 +146,75 @@ if (heroSection && glassBackdrop) {
     });
 }
 
-// Mouse Follow Effect for Glow
-document.addEventListener('mousemove', (e) => {
+// Mouse Follow Effect for Glow (optimized with throttle)
+let glowElement = null;
+let glowTimeout = null;
+
+function throttle(func, delay) {
+    let lastCall = 0;
+    return function(...args) {
+        const now = new Date().getTime();
+        if (now - lastCall < delay) {
+            return;
+        }
+        lastCall = now;
+        return func(...args);
+    };
+}
+
+const updateMouseGlow = throttle((e) => {
     const mouseX = e.clientX;
     const mouseY = e.clientY;
     
-    // Create a subtle glow that follows the mouse
-    const glow = document.createElement('div');
-    glow.style.position = 'fixed';
-    glow.style.width = '300px';
-    glow.style.height = '300px';
-    glow.style.borderRadius = '50%';
-    glow.style.background = 'radial-gradient(circle, rgba(102, 126, 234, 0.1) 0%, transparent 70%)';
-    glow.style.pointerEvents = 'none';
-    glow.style.left = (mouseX - 150) + 'px';
-    glow.style.top = (mouseY - 150) + 'px';
-    glow.style.transition = 'opacity 0.3s';
-    glow.style.opacity = '0';
-    glow.style.zIndex = '1';
-    
     // Only show on desktop
     if (window.innerWidth > 768) {
-        document.body.appendChild(glow);
-        setTimeout(() => {
-            glow.style.opacity = '1';
-        }, 10);
-        setTimeout(() => {
-            glow.style.opacity = '0';
-            setTimeout(() => {
-                glow.remove();
-            }, 300);
-        }, 100);
+        if (!glowElement) {
+            glowElement = document.createElement('div');
+            glowElement.style.position = 'fixed';
+            glowElement.style.width = '300px';
+            glowElement.style.height = '300px';
+            glowElement.style.borderRadius = '50%';
+            glowElement.style.background = 'radial-gradient(circle, rgba(102, 126, 234, 0.1) 0%, transparent 70%)';
+            glowElement.style.pointerEvents = 'none';
+            glowElement.style.transition = 'opacity 0.3s';
+            glowElement.style.opacity = '0.5';
+            glowElement.style.zIndex = '1';
+            document.body.appendChild(glowElement);
+        }
+        
+        glowElement.style.left = (mouseX - 150) + 'px';
+        glowElement.style.top = (mouseY - 150) + 'px';
+        
+        clearTimeout(glowTimeout);
+        glowTimeout = setTimeout(() => {
+            if (glowElement) {
+                glowElement.style.opacity = '0';
+            }
+        }, 1000);
     }
-});
+}, 50);
 
-// Counter Animation for Stats
+document.addEventListener('mousemove', updateMouseGlow);
+
+// Counter Animation for Stats (using requestAnimationFrame)
 const animateCounter = (element, target, duration = 2000) => {
     const start = 0;
-    const increment = target / (duration / 16);
-    let current = start;
+    const startTime = performance.now();
+    const hasPlus = element.textContent.includes('+');
     
-    const timer = setInterval(() => {
-        current += increment;
-        if (current >= target) {
-            element.textContent = target.toLocaleString() + (element.textContent.includes('+') ? '+' : '');
-            clearInterval(timer);
-        } else {
-            element.textContent = Math.floor(current).toLocaleString() + (element.textContent.includes('+') ? '+' : '');
+    const animate = (currentTime) => {
+        const elapsed = currentTime - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const current = start + (target - start) * progress;
+        
+        element.textContent = Math.floor(current).toLocaleString() + (hasPlus ? '+' : '');
+        
+        if (progress < 1) {
+            requestAnimationFrame(animate);
         }
-    }, 16);
+    };
+    
+    requestAnimationFrame(animate);
 };
 
 // Observe stats section
@@ -246,13 +266,63 @@ document.querySelectorAll('.desk-card .btn-glass').forEach(btn => {
         const deskCard = btn.closest('.desk-card');
         const title = deskCard.querySelector('h3').textContent;
         
-        // Show alert for demo purposes
-        alert(`Opening ${title}...`);
+        // Show notification instead of alert
+        showNotification(`Opening ${title}...`);
         
         // In a real application, you would navigate to the appropriate page
         console.log(`Navigating to: ${title}`);
     });
 });
+
+// Modern notification system
+function showNotification(message) {
+    const notification = document.createElement('div');
+    notification.textContent = message;
+    notification.style.position = 'fixed';
+    notification.style.top = '20px';
+    notification.style.right = '20px';
+    notification.style.padding = '16px 24px';
+    notification.style.background = 'rgba(102, 126, 234, 0.9)';
+    notification.style.color = 'white';
+    notification.style.borderRadius = '12px';
+    notification.style.boxShadow = '0 8px 32px rgba(31, 38, 135, 0.37)';
+    notification.style.backdropFilter = 'blur(10px)';
+    notification.style.zIndex = '10000';
+    notification.style.animation = 'slideIn 0.3s ease';
+    
+    document.body.appendChild(notification);
+    
+    setTimeout(() => {
+        notification.style.animation = 'slideOut 0.3s ease';
+        setTimeout(() => notification.remove(), 300);
+    }, 2000);
+}
+
+// Add notification animations
+const notifStyle = document.createElement('style');
+notifStyle.textContent = `
+    @keyframes slideIn {
+        from {
+            transform: translateX(400px);
+            opacity: 0;
+        }
+        to {
+            transform: translateX(0);
+            opacity: 1;
+        }
+    }
+    @keyframes slideOut {
+        from {
+            transform: translateX(0);
+            opacity: 1;
+        }
+        to {
+            transform: translateX(400px);
+            opacity: 0;
+        }
+    }
+`;
+document.head.appendChild(notifStyle);
 
 // Add loading state to buttons
 document.querySelectorAll('.btn-glow').forEach(btn => {
